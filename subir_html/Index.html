@@ -7,29 +7,72 @@
   <style>
     :root { --bg: #f5f2ef; --card: #ffffff; --text: #1f1a17; --muted: #6f655e; --line: #e2dcd5; --accent: #c8102e; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 32px 16px; }
-    .box { max-width: 520px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-shadow: 0 8px 24px rgba(0,0,0,.04); }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px 16px; }
+    .box { max-width: 1240px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px 36px 28px; box-shadow: 0 8px 24px rgba(0,0,0,.04); }
     .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 4px; }
-    h1 { margin: 0 0 20px; font-size: 22px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
+    h1 { margin: 0 0 16px; font-size: 22px; }
+    .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+    .fields label { margin-top: 12px; }
+    @media (min-width: 640px) {
+      .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fields .f3 { grid-column: 1 / -1; }
+      .fields label { margin-top: 0; }
+      .fields .f3 label { margin-top: 12px; }
+    }
+    @media (min-width: 980px) {
+      .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .fields .f3 { grid-column: auto; }
+      .fields .f3 label { margin-top: 0; }
+    }
+    @media (max-width: 480px) {
+      body { padding: 16px 12px; }
+      .box { padding: 18px; }
+    }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
     input[type="text"], input[type="url"], input[type="file"] {
       width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: #fff;
     }
     .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
     .primary {
-      margin-top: 22px; width: 100%; padding: 12px; border: 0; border-radius: 999px;
+      min-width: 240px; padding: 13px 32px; border: 0; border-radius: 999px;
       background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
     }
     .primary:disabled { opacity: .5; cursor: not-allowed; }
     .primary.busy { cursor: wait; }
-    .msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; display: none; border: 1px solid; }
+    .msg { margin-top: 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: none; border: 1px solid; }
     .msg.ok { display: block; background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
     .msg.warn { display: block; background: #fffbeb; border-color: #fde68a; color: #92400e; }
     .msg.error { display: block; background: #fef2f2; border-color: #fecaca; color: #991b1b; }
     .msg.info { display: block; background: #f5f2ef; border-color: var(--line); color: var(--muted); }
-    .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-    .acciones button { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
-    .acciones button.sel { border-color: var(--accent); background: #fdecee; font-weight: 600; }
+    .decision { margin-top: 14px; }
+    .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+    .acciones:empty { display: none; }
+    .acciones button.op { display: flex; align-items: center; gap: 14px; flex: 1 1 340px; text-align: left; padding: 11px 16px; border-radius: 14px; font: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s, background .12s, color .12s; box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+    .acciones button.op:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(0,0,0,.16); }
+    .acciones button.op:focus-visible { outline: 3px solid rgba(200,16,46,.35); outline-offset: 2px; }
+    .op .i { flex: 0 0 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700; line-height: 1; }
+    .op .txt { flex: 1; min-width: 0; }
+    .op .t { display: block; font-weight: 700; font-size: 15px; }
+    .op .d { display: block; font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; opacity: .85; }
+    .op .go { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 2px solid currentColor; white-space: nowrap; }
+    .op .go::after { content: "Elegir"; }
+    .op.sel .go::after { content: "Elegido ✓"; }
+    .op.danger { border: 2px solid var(--accent); background: #fdecee; color: #8f0b20; }
+    .op.danger .i { background: var(--accent); color: #fff; }
+    .op.danger.sel { background: var(--accent); color: #fff; }
+    .op.danger.sel .i { background: #fff; color: var(--accent); }
+    .op.neutral { border: 2px solid #1f1a17; background: #fff; color: #1f1a17; }
+    .op.neutral .i { background: #1f1a17; color: #fff; }
+    .op.neutral.sel { background: #1f1a17; color: #fff; }
+    .op.neutral.sel .i { background: #fff; color: #1f1a17; }
+    .need { font-size: 13px; color: var(--accent); font-weight: 600; }
+    .need:empty { display: none; }
+    .acciones button.link { margin-left: auto; background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 4px 2px; font: inherit; font-size: 13px; cursor: pointer; }
+    .footer { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 16px; }
+    .footer .msg, .footer .result { flex: 1 0 100%; margin-top: 0; }
+    .footer .need { flex: 1 1 auto; text-align: right; }
+    @media (max-width: 480px) { .footer .primary { flex: 1 0 100%; min-width: 0; } }
+    .hint { overflow-wrap: anywhere; }
     .result { margin-top: 20px; padding: 14px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; display: none; font-size: 14px; }
     .url-row { display: flex; gap: 8px; margin-top: 8px; }
     .url-row input { flex: 1; font-size: 13px; }
@@ -41,24 +84,35 @@
     <p class="eyebrow">El Universal · Audiencias</p>
     <h1>Publicador de banners HTML5</h1>
 
-    <label for="archivo">Archivo HTML descargado de Claude</label>
-    <input type="file" id="archivo" accept=".html,.htm,text/html">
-    <div class="msg" id="msgArchivo"></div>
+    <div class="fields">
+      <div>
+        <label for="archivo">Archivo HTML descargado de Claude</label>
+        <input type="file" id="archivo" accept=".html,.htm,text/html">
+        <div class="msg" id="msgArchivo"></div>
+      </div>
+      <div>
+        <label for="nombre">Nombre para el enlace (URL)</label>
+        <input type="text" id="nombre" placeholder="ej. morros-park-1" autocomplete="off" disabled>
+        <div class="hint">Se limpia solo (sin tildes ni espacios). Puedes editarlo.</div>
+      </div>
+      <div class="f3">
+        <label for="clickTag">Enlace de destino / clickTag (opcional)</label>
+        <input type="url" id="clickTag" placeholder="https://… (vacío = conservar el original)">
+        <div class="hint" id="hintClick"></div>
+      </div>
+    </div>
 
-    <label for="nombre">Nombre para el enlace (URL)</label>
-    <input type="text" id="nombre" placeholder="ej. morros-park-1" autocomplete="off" disabled>
-    <div class="hint">Se limpia solo (sin tildes ni espacios). Puedes editarlo.</div>
-    <div class="msg" id="msgNombre"></div>
-    <div class="acciones" id="acciones"></div>
+    <div class="decision">
+      <div class="msg" id="msgNombre"></div>
+      <div class="acciones" id="acciones"></div>
+    </div>
 
-    <label for="clickTag">Reemplazar enlace de destino / clickTag (opcional)</label>
-    <input type="url" id="clickTag" placeholder="https://wa.me/57... (vacío = conservar el original)">
-    <div class="hint" id="hintClick"></div>
-
-    <button class="primary" id="btn" disabled>Publicar banner</button>
-    <div class="msg" id="msgError"></div>
-
-    <div class="result" id="res"></div>
+    <div class="footer">
+      <div class="msg" id="msgError"></div>
+      <div class="need" id="need"></div>
+      <button class="primary" id="btn" disabled>Publicar banner</button>
+      <div class="result" id="res"></div>
+    </div>
   </div>
 
   <script>
@@ -75,6 +129,8 @@
 
     function actualizarBoton() {
       el('btn').disabled = !(estado.html && estado.valido && estado.decision && !estado.verificando);
+      el('need').textContent = (estado.html && estado.valido && !estado.decision && !estado.verificando)
+        ? 'Elige una de las opciones de arriba para poder publicar.' : '';
     }
 
     /* ── Archivo ── */
@@ -115,8 +171,10 @@
       var re = /\b(?:(?:var|let|const)\s+|window\.)clickTag\s*=\s*(\\?)(["'])([^"'\\]*)\1\2/g;
       var m, n = 0, primera = '';
       while ((m = re.exec(html)) !== null) { n++; if (!primera) primera = m[3]; }
+      var corta = primera.length > 48 ? primera.substring(0, 48) + '…' : primera;
+      el('hintClick').title = primera;
       el('hintClick').textContent = n
-        ? 'clickTag detectado en ' + n + ' banner' + (n > 1 ? 's' : '') + ': ' + primera
+        ? 'Detectado en ' + n + ' banner' + (n > 1 ? 's' : '') + ': ' + corta
         : 'No se detectó clickTag en este archivo.';
     }
 
@@ -153,9 +211,23 @@
         .verificarNombre(texto, manual);
     }
 
-    function boton(texto, fn) {
+    function opcion(titulo, desc, fn, variante, icono) {
       var b = document.createElement('button');
-      b.type = 'button'; b.textContent = texto; b.addEventListener('click', fn);
+      b.type = 'button'; b.className = 'op ' + (variante || 'neutral');
+      var i = document.createElement('span'); i.className = 'i'; i.textContent = icono || '+';
+      var tx = document.createElement('span'); tx.className = 'txt';
+      var t = document.createElement('span'); t.className = 't'; t.textContent = titulo;
+      var d = document.createElement('span'); d.className = 'd'; d.textContent = desc;
+      tx.appendChild(t); tx.appendChild(d);
+      var g = document.createElement('span'); g.className = 'go';
+      b.appendChild(i); b.appendChild(tx); b.appendChild(g);
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function enlace(texto, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'link'; b.textContent = texto;
+      b.addEventListener('click', fn);
       return b;
     }
 
@@ -169,40 +241,47 @@
 
       if (r.existe) {
         setMsg('msgNombre', 'warn', 'Ya existe «' + r.slug + '».' + nota + ' ¿Qué quieres hacer?');
-        var bRe = boton('Reemplazar el existente', function () { elegir(bRe, 'reemplazar'); });
-        var bOtro = boton('Crear otro: ' + r.siguienteLibre, function () {
-          el('nombre').value = r.siguienteLibre;
-          verificar(r.siguienteLibre, true);
-        });
-        var bCan = boton('Cancelar', cancelar);
-        ac.appendChild(bRe); ac.appendChild(bOtro); ac.appendChild(bCan);
+        var bRe = opcion('Reemplazar el existente',
+          'Actualiza «' + r.slug + '» con este archivo. El enlace no cambia.',
+          function () { elegir(bRe, 'reemplazar'); }, 'danger', '↻');
+        var bOtro = opcion('Crear otro: ' + r.siguienteLibre,
+          'Publica como página nueva; la anterior queda intacta.',
+          function () {
+            el('nombre').value = r.siguienteLibre;
+            verificar(r.siguienteLibre, true);
+          }, 'neutral', '+');
+        ac.appendChild(bRe); ac.appendChild(bOtro); ac.appendChild(enlace('Cancelar', cancelar));
         if (decisionPrevia === 'reemplazar') elegir(bRe, 'reemplazar');
         return;
       }
 
       if (r.similares && r.similares.length) {
         setMsg('msgNombre', 'warn', 'Hay nombres parecidos: ' + r.similares.join(', ') + '.' + nota + ' ¿Es otra versión?');
-        var bNuevo = boton('Publicar como nuevo: ' + r.slug, function () { elegir(bNuevo, 'crear'); });
+        var bNuevo = opcion('Publicar como nuevo: ' + r.slug,
+          'Es otro banner distinto; se crea con este nombre.',
+          function () { elegir(bNuevo, 'crear'); }, 'neutral', '+');
         ac.appendChild(bNuevo);
         r.similares.slice(0, 3).forEach(function (s) {
-          ac.appendChild(boton('Reemplazar «' + s + '»', function () {
-            el('nombre').value = s;
-            verificar(s, true, 'reemplazar');
-          }));
+          ac.appendChild(opcion('Reemplazar «' + s + '»',
+            'Actualiza esa página con este archivo.',
+            function () {
+              el('nombre').value = s;
+              verificar(s, true, 'reemplazar');
+            }, 'danger', '↻'));
         });
-        ac.appendChild(boton('Cancelar', cancelar));
+        ac.appendChild(enlace('Cancelar', cancelar));
         return;
       }
 
-      setMsg('msgNombre', 'ok', 'Nombre disponible: «' + r.slug + '».' + nota);
+      setMsg('msgNombre', r.recortado ? 'info' : '', r.recortado ? 'Se quitó el sufijo de copia del nombre del archivo.' : '');
       estado.decision = 'crear';
     }
 
     function elegir(btn, decision) {
       estado.decision = decision;
       var bs = el('acciones').querySelectorAll('button');
-      for (var i = 0; i < bs.length; i++) bs[i].className = '';
-      btn.className = 'sel';
+      for (var i = 0; i < bs.length; i++) bs[i].classList.remove('sel');
+      btn.classList.add('sel');
       actualizarBoton();
     }
 
