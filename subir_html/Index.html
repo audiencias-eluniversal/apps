@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Publicador de Banners · El Universal</title>
+  <style>
+    :root { --bg: #f5f2ef; --card: #ffffff; --text: #1f1a17; --muted: #6f655e; --line: #e2dcd5; --accent: #c8102e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 32px 16px; }
+    .box { max-width: 520px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-shadow: 0 8px 24px rgba(0,0,0,.04); }
+    .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 4px; }
+    h1 { margin: 0 0 20px; font-size: 22px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
+    input[type="text"], input[type="url"], input[type="file"] {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: #fff;
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .primary {
+      margin-top: 22px; width: 100%; padding: 12px; border: 0; border-radius: 999px;
+      background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .primary:disabled { opacity: .5; cursor: not-allowed; }
+    .primary.busy { cursor: wait; }
+    .msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; display: none; border: 1px solid; }
+    .msg.ok { display: block; background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .msg.warn { display: block; background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .msg.error { display: block; background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .msg.info { display: block; background: #f5f2ef; border-color: var(--line); color: var(--muted); }
+    .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .acciones button { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+    .acciones button.sel { border-color: var(--accent); background: #fdecee; font-weight: 600; }
+    .result { margin-top: 20px; padding: 14px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; display: none; font-size: 14px; }
+    .url-row { display: flex; gap: 8px; margin-top: 8px; }
+    .url-row input { flex: 1; font-size: 13px; }
+    .url-row button, .url-row a { margin: 0; padding: 8px 14px; border-radius: 8px; border: 0; background: #1f1a17; color: #fff; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <p class="eyebrow">El Universal · Audiencias</p>
+    <h1>Publicador de banners HTML5</h1>
+
+    <label for="archivo">Archivo HTML descargado de Claude</label>
+    <input type="file" id="archivo" accept=".html,.htm,text/html">
+    <div class="msg" id="msgArchivo"></div>
+
+    <label for="nombre">Nombre para el enlace (URL)</label>
+    <input type="text" id="nombre" placeholder="ej. morros-park-1" autocomplete="off" disabled>
+    <div class="hint">Se limpia solo (sin tildes ni espacios). Puedes editarlo.</div>
+    <div class="msg" id="msgNombre"></div>
+    <div class="acciones" id="acciones"></div>
+
+    <label for="clickTag">Reemplazar enlace de destino / clickTag (opcional)</label>
+    <input type="url" id="clickTag" placeholder="https://wa.me/57... (vacío = conservar el original)">
+    <div class="hint" id="hintClick"></div>
+
+    <button class="primary" id="btn" disabled>Publicar banner</button>
+    <div class="msg" id="msgError"></div>
+
+    <div class="result" id="res"></div>
+  </div>
+
+  <script>
+    var estado = { html: null, file: null, decision: null, valido: false, verificando: false, token: 0 };
+    var el = function (id) { return document.getElementById(id); };
+    var timer = null;
+
+    function setMsg(id, tipo, texto) {
+      var n = el(id);
+      n.className = 'msg' + (tipo ? ' ' + tipo : '');
+      n.textContent = texto || '';
+    }
+    function mb(b) { return (b / 1048576).toFixed(b >= 1048576 ? 1 : 2) + ' MB'; }
+
+    function actualizarBoton() {
+      el('btn').disabled = !(estado.html && estado.valido && estado.decision && !estado.verificando);
+    }
+
+    /* ── Archivo ── */
+    el('archivo').addEventListener('change', function (e) {
+      var f = e.target.files[0];
+      reiniciarResultado();
+      estado.html = null; estado.file = f || null; estado.decision = null; estado.valido = false;
+      el('acciones').innerHTML = '';
+      setMsg('msgNombre', '', '');
+      setMsg('msgArchivo', '', '');
+      el('hintClick').textContent = '';
+      el('nombre').value = '';
+      el('nombre').disabled = true;
+      actualizarBoton();
+      if (!f) return;
+
+      if (f.size > 20 * 1024 * 1024) {
+        setMsg('msgArchivo', 'error', 'El archivo pesa ' + mb(f.size) + ' y el máximo es 20 MB.');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { setMsg('msgArchivo', 'error', 'No se pudo leer el archivo.'); };
+      reader.onload = function (ev) {
+        estado.html = ev.target.result;
+        if (f.size >= 5 * 1024 * 1024) {
+          setMsg('msgArchivo', 'warn', 'Archivo pesado (' + mb(f.size) + '): puede cargar lento para los lectores.');
+        } else {
+          setMsg('msgArchivo', 'info', f.name + ' · ' + mb(f.size));
+        }
+        detectarClickTag(estado.html);
+        el('nombre').disabled = false;
+        verificar(f.name, false);
+      };
+      reader.readAsText(f, 'UTF-8');
+    });
+
+    function detectarClickTag(html) {
+      var re = /\b(?:(?:var|let|const)\s+|window\.)clickTag\s*=\s*(\\?)(["'])([^"'\\]*)\1\2/g;
+      var m, n = 0, primera = '';
+      while ((m = re.exec(html)) !== null) { n++; if (!primera) primera = m[3]; }
+      el('hintClick').textContent = n
+        ? 'clickTag detectado en ' + n + ' banner' + (n > 1 ? 's' : '') + ': ' + primera
+        : 'No se detectó clickTag en este archivo.';
+    }
+
+    /* ── Nombre y duplicados ── */
+    el('nombre').addEventListener('input', function () {
+      estado.decision = null; estado.valido = false;
+      actualizarBoton();
+      clearTimeout(timer);
+      var v = el('nombre').value;
+      timer = setTimeout(function () { verificar(v, true); }, 450);
+    });
+
+    function verificar(texto, manual, decisionPrevia) {
+      var mi = ++estado.token;
+      estado.verificando = true; estado.valido = false; estado.decision = null;
+      actualizarBoton();
+      setMsg('msgNombre', 'info', 'Verificando nombre…');
+      el('acciones').innerHTML = '';
+
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (mi !== estado.token) return;
+          estado.verificando = false;
+          if (!manual) el('nombre').value = r.slug || '';
+          mostrarVerificacion(r, decisionPrevia);
+          actualizarBoton();
+        })
+        .withFailureHandler(function (err) {
+          if (mi !== estado.token) return;
+          estado.verificando = false;
+          setMsg('msgNombre', 'error', err.message || 'No se pudo verificar el nombre.');
+          actualizarBoton();
+        })
+        .verificarNombre(texto, manual);
+    }
+
+    function boton(texto, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = texto; b.addEventListener('click', fn);
+      return b;
+    }
+
+    function mostrarVerificacion(r, decisionPrevia) {
+      var ac = el('acciones');
+      ac.innerHTML = '';
+      estado.valido = !!r.valido;
+      if (!r.valido) { setMsg('msgNombre', 'error', r.mensaje); return; }
+
+      var nota = r.recortado ? ' (se quitó el sufijo de copia del nombre del archivo)' : '';
+
+      if (r.existe) {
+        setMsg('msgNombre', 'warn', 'Ya existe «' + r.slug + '».' + nota + ' ¿Qué quieres hacer?');
+        var bRe = boton('Reemplazar el existente', function () { elegir(bRe, 'reemplazar'); });
+        var bOtro = boton('Crear otro: ' + r.siguienteLibre, function () {
+          el('nombre').value = r.siguienteLibre;
+          verificar(r.siguienteLibre, true);
+        });
+        var bCan = boton('Cancelar', cancelar);
+        ac.appendChild(bRe); ac.appendChild(bOtro); ac.appendChild(bCan);
+        if (decisionPrevia === 'reemplazar') elegir(bRe, 'reemplazar');
+        return;
+      }
+
+      if (r.similares && r.similares.length) {
+        setMsg('msgNombre', 'warn', 'Hay nombres parecidos: ' + r.similares.join(', ') + '.' + nota + ' ¿Es otra versión?');
+        var bNuevo = boton('Publicar como nuevo: ' + r.slug, function () { elegir(bNuevo, 'crear'); });
+        ac.appendChild(bNuevo);
+        r.similares.slice(0, 3).forEach(function (s) {
+          ac.appendChild(boton('Reemplazar «' + s + '»', function () {
+            el('nombre').value = s;
+            verificar(s, true, 'reemplazar');
+          }));
+        });
+        ac.appendChild(boton('Cancelar', cancelar));
+        return;
+      }
+
+      setMsg('msgNombre', 'ok', 'Nombre disponible: «' + r.slug + '».' + nota);
+      estado.decision = 'crear';
+    }
+
+    function elegir(btn, decision) {
+      estado.decision = decision;
+      var bs = el('acciones').querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) bs[i].className = '';
+      btn.className = 'sel';
+      actualizarBoton();
+    }
+
+    function cancelar() {
+      el('archivo').value = '';
+      estado.html = null; estado.file = null; estado.decision = null; estado.valido = false;
+      el('nombre').value = ''; el('nombre').disabled = true;
+      el('acciones').innerHTML = '';
+      setMsg('msgNombre', '', ''); setMsg('msgArchivo', '', ''); el('hintClick').textContent = '';
+      actualizarBoton();
+    }
+
+    /* ── Publicar ── */
+    el('btn').addEventListener('click', function () {
+      var click = el('clickTag').value.trim();
+      if (click && !/^https?:\/\/\S+$/i.test(click)) {
+        return setMsg('msgError', 'error', 'El enlace de destino debe empezar por http:// o https://');
+      }
+      setMsg('msgError', '', '');
+      var btn = el('btn');
+      btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Publicando en GitHub…';
+
+      google.script.run
+        .withSuccessHandler(function (d) {
+          btn.classList.remove('busy'); btn.textContent = 'Publicar banner';
+          mostrarResultado(d);
+          actualizarBoton();
+        })
+        .withFailureHandler(function (err) {
+          btn.classList.remove('busy'); btn.textContent = 'Publicar banner';
+          setMsg('msgError', 'error', err.message || 'No se pudo publicar.');
+          actualizarBoton();
+        })
+        .publicarBanner({
+          slug: el('nombre').value,
+          html: estado.html,
+          clickTag: click,
+          modo: estado.decision
+        });
+    });
+
+    function reiniciarResultado() {
+      el('res').style.display = 'none'; el('res').innerHTML = '';
+      setMsg('msgError', '', '');
+    }
+
+    function mostrarResultado(d) {
+      var res = el('res');
+      res.innerHTML = '';
+      res.style.display = 'block';
+
+      var t = document.createElement('strong');
+      t.textContent = d.actualizado ? 'Banner actualizado correctamente.' : 'Banner publicado correctamente.';
+      res.appendChild(t);
+
+      var extra = [];
+      if (d.clickTags !== null && d.clickTags !== undefined) {
+        extra.push(d.clickTags > 0
+          ? 'clickTag actualizado en ' + d.clickTags + ' banner' + (d.clickTags > 1 ? 's' : '') + '.'
+          : 'Aviso: no se encontró ningún clickTag para reemplazar; se conservó el original.');
+      }
+      if (d.pesado) extra.push('Archivo pesado (' + d.peso + ').');
+      extra.push('Tarda 1 a 2 minutos en reflejarse en vivo.');
+      var h = document.createElement('div');
+      h.className = 'hint'; h.textContent = extra.join(' ');
+      res.appendChild(h);
+
+      var row = document.createElement('div'); row.className = 'url-row';
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.id = 'finalUrl'; inp.readOnly = true; inp.value = d.url;
+      var bc = document.createElement('button'); bc.type = 'button'; bc.textContent = 'Copiar';
+      bc.addEventListener('click', copiar);
+      var a = document.createElement('a'); a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir';
+      row.appendChild(inp); row.appendChild(bc); row.appendChild(a);
+      res.appendChild(row);
+    }
+
+    function copiar() {
+      var inp = el('finalUrl');
+      inp.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* sin permiso */ }
+      if (!ok && navigator.clipboard) navigator.clipboard.writeText(inp.value).catch(function () {});
+    }
+  </script>
+</body>
+</html>
